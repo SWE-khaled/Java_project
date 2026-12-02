@@ -11,12 +11,18 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import model.Student;
 
 import java.util.List;
 
 public class StudentView {
+
+    private static final double SIDEBAR_WIDTH = 220.0;
+    private static final double MENU_BUTTON_HEIGHT = 42.0;
+    private static final double SEARCH_BAR_HEIGHT = 45.0;
+    private static final double STAT_CARD_WIDTH = 200.0;
 
     private final BorderPane root;
 
@@ -40,57 +46,63 @@ public class StudentView {
     private Label atRiskValue;
 
     public StudentView() {
-        root = new BorderPane();
-        createLayout();
+        this.root = new BorderPane();
+        initializeUI();
     }
 
-    private void createLayout() {
-        root.setTop(createHeader());
-        root.setLeft(createSidebar());
-        root.setCenter(createMainContent());
+    private void initializeUI() {
+        root.getStyleClass().add("main-container");
+        root.setTop(buildHeader());
+        root.setLeft(buildSidebar());
+        root.setCenter(buildMainContent());
     }
 
-    private HBox createHeader() {
+    private HBox buildHeader() {
         Label logo = new Label("FCI STUDENT CARE");
+        logo.getStyleClass().add("header-logo");
+
         Label subtitle = new Label("Student Management System");
+        subtitle.getStyleClass().add("header-subtitle");
 
-        VBox branding = new VBox(3);
-        branding.getChildren().addAll(logo, subtitle);
+        VBox branding = new VBox(3, logo, subtitle);
 
-        Label user = new Label("Admin  ● Online");
+        Region headerSpacer = new Region();
+        HBox.setHgrow(headerSpacer, Priority.ALWAYS);
 
-        HBox header = new HBox();
+        Label userStatus = new Label("Admin  ● Online");
+        userStatus.getStyleClass().add("user-status");
+
+        HBox header = new HBox(20, branding, headerSpacer, userStatus);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(15, 25, 15, 25));
-        header.setSpacing(20);
-        header.getChildren().addAll(branding, user);
-
-        HBox.setHgrow(branding, Priority.ALWAYS);
+        header.getStyleClass().add("top-header");
 
         return header;
     }
 
-    private VBox createSidebar() {
+    private VBox buildSidebar() {
         VBox sidebar = new VBox(10);
         sidebar.setPadding(new Insets(20));
-        sidebar.setPrefWidth(220);
+        sidebar.setPrefWidth(SIDEBAR_WIDTH);
+        sidebar.getStyleClass().add("sidebar");
 
-        Label dashboardTitle = new Label("DASHBOARD");
+        Label dashboardTitle = createSectionLabel("DASHBOARD");
         homeButton = createMenuButton("🏠  Home");
         studentsButton = createMenuButton("🎓  Students");
         reportsButton = createMenuButton("📊  Reports");
 
-        Label managementTitle = new Label("MANAGEMENT");
+        Label managementTitle = createSectionLabel("MANAGEMENT");
         addButton = createMenuButton("➕  Add Student");
         editButton = createMenuButton("✏  Edit Student");
         deleteButton = createMenuButton("🗑  Delete Student");
         viewButton = createMenuButton("👁  View Student");
         settingsButton = createMenuButton("⚙  Settings");
 
-        VBox spacer = new VBox();
+        Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
 
         logoutButton = createMenuButton("🚪  Logout");
+        logoutButton.getStyleClass().add("logout-button");
 
         sidebar.getChildren().addAll(
                 dashboardTitle,
@@ -110,82 +122,84 @@ public class StudentView {
         return sidebar;
     }
 
+    private Label createSectionLabel(String text) {
+        Label label = new Label(text);
+        label.getStyleClass().add("sidebar-section-title");
+        return label;
+    }
+
     private Button createMenuButton(String text) {
         Button button = new Button(text);
         button.setMaxWidth(Double.MAX_VALUE);
-        button.setPrefHeight(42);
+        button.setPrefHeight(MENU_BUTTON_HEIGHT);
         button.setAlignment(Pos.CENTER_LEFT);
+        button.getStyleClass().add("menu-button");
         return button;
     }
 
-    private VBox createMainContent() {
-        VBox content = new VBox(20);
-        content.setPadding(new Insets(30));
-
+    private VBox buildMainContent() {
         Label title = new Label("Student Search");
+        title.getStyleClass().add("page-title");
+
         Label description = new Label("Search and manage registered students");
+        description.getStyleClass().add("page-description");
 
-        VBox titleSection = new VBox(5);
-        titleSection.getChildren().addAll(title, description);
+        VBox titleSection = new VBox(5, title, description);
 
-        HBox searchSection = createSearchSection();
-        HBox statistics = createStatistics();
+        HBox searchSection = buildSearchSection();
+        HBox statisticsSection = buildStatisticsSection();
+
         Label tableTitle = new Label("Registered Students");
-        TableView<Student> table = createStudentTable();
+        tableTitle.getStyleClass().add("section-heading");
 
-        content.getChildren().addAll(
-                titleSection,
-                searchSection,
-                statistics,
-                tableTitle,
-                table
-        );
-
+        TableView<Student> table = buildStudentTable();
         VBox.setVgrow(table, Priority.ALWAYS);
+
+        VBox content = new VBox(20, titleSection, searchSection, statisticsSection, tableTitle, table);
+        content.setPadding(new Insets(30));
+        content.getStyleClass().add("content-area");
 
         return content;
     }
 
-    private HBox createSearchSection() {
+    private HBox buildSearchSection() {
         searchField = new TextField();
         searchField.setPromptText("Search student name...");
-        searchField.setPrefHeight(45);
+        searchField.setPrefHeight(SEARCH_BAR_HEIGHT);
+        searchField.setOnAction(event -> searchButton.fire());
+        HBox.setHgrow(searchField, Priority.ALWAYS);
 
         searchButton = new Button("Search");
-        searchButton.setPrefHeight(45);
+        searchButton.setPrefHeight(SEARCH_BAR_HEIGHT);
+        searchButton.getStyleClass().add("primary-button");
 
-        HBox searchBox = new HBox(10);
+        HBox searchBox = new HBox(10, searchField, searchButton);
         searchBox.setAlignment(Pos.CENTER_LEFT);
-        searchBox.getChildren().addAll(searchField, searchButton);
-
-        HBox.setHgrow(searchField, Priority.ALWAYS);
 
         return searchBox;
     }
 
-    private HBox createStatistics() {
-        HBox cards = new HBox(15);
-
+    private HBox buildStatisticsSection() {
         totalValue = new Label("0");
         excellentValue = new Label("0");
         atRiskValue = new Label("0");
 
-        cards.getChildren().addAll(
-                createCard("Total Students", totalValue),
-                createCard("Excellent (GPA ≥ 3.5)", excellentValue),
-                createCard("At Risk (GPA < 2.0)", atRiskValue)
+        return new HBox(15,
+                buildStatCard("Total Students", totalValue),
+                buildStatCard("Excellent (GPA ≥ 3.5)", excellentValue),
+                buildStatCard("At Risk (GPA < 2.0)", atRiskValue)
         );
-
-        return cards;
     }
 
-    private VBox createCard(String title, Label valueLabel) {
+    private VBox buildStatCard(String title, Label valueLabel) {
         Label titleLabel = new Label(title);
+        titleLabel.getStyleClass().add("stat-card-title");
+        valueLabel.getStyleClass().add("stat-card-value");
 
-        VBox card = new VBox(8);
+        VBox card = new VBox(8, titleLabel, valueLabel);
         card.setPadding(new Insets(15));
-        card.setPrefWidth(200);
-        card.getChildren().addAll(titleLabel, valueLabel);
+        card.setPrefWidth(STAT_CARD_WIDTH);
+        card.getStyleClass().add("stat-card");
 
         return card;
     }
@@ -196,37 +210,30 @@ public class StudentView {
         atRiskValue.setText(String.valueOf(atRisk));
     }
 
-    private TableView<Student> createStudentTable() {
+    private TableView<Student> buildStudentTable() {
         studentTable = new TableView<>();
+        studentTable.setPlaceholder(new Label("No students available to display."));
 
-        TableColumn<Student, Integer> idColumn = new TableColumn<>("ID");
-        idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
-
-        TableColumn<Student, String> nameColumn = new TableColumn<>("Student");
-        nameColumn.setCellValueFactory(new PropertyValueFactory<>("name"));
-
-        TableColumn<Student, Integer> ageColumn = new TableColumn<>("Age");
-        ageColumn.setCellValueFactory(new PropertyValueFactory<>("age"));
-
-        TableColumn<Student, Double> gpaColumn = new TableColumn<>("GPA");
-        gpaColumn.setCellValueFactory(new PropertyValueFactory<>("gpa"));
-
-        TableColumn<Student, String> statusColumn = new TableColumn<>("Status");
-        statusColumn.setCellValueFactory(new PropertyValueFactory<>("status"));
+        TableColumn<Student, Integer> idColumn = createColumn("ID", "id", 70);
+        TableColumn<Student, String> nameColumn = createColumn("Student", "name", 250);
+        TableColumn<Student, Integer> ageColumn = createColumn("Age", "age", 100);
+        TableColumn<Student, Double> gpaColumn = createColumn("GPA", "gpa", 100);
+        TableColumn<Student, String> statusColumn = createColumn("Status", "status", 180);
 
         studentTable.getColumns().addAll(
                 List.of(idColumn, nameColumn, ageColumn, gpaColumn, statusColumn)
         );
 
-        idColumn.setPrefWidth(70);
-        nameColumn.setPrefWidth(250);
-        ageColumn.setPrefWidth(100);
-        gpaColumn.setPrefWidth(100);
-        statusColumn.setPrefWidth(180);
-
         studentTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
 
         return studentTable;
+    }
+
+    private <T> TableColumn<Student, T> createColumn(String header, String propertyName, double width) {
+        TableColumn<Student, T> column = new TableColumn<>(header);
+        column.setCellValueFactory(new PropertyValueFactory<>(propertyName));
+        column.setPrefWidth(width);
+        return column;
     }
 
     public BorderPane getRoot() {
