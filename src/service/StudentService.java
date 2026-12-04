@@ -2,167 +2,94 @@ package service;
 
 import model.Student;
 
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
-import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
 public class StudentService {
 
-    private final String filePath;
-    private final String lastIdPath;
+    private static final String URL = System.getenv("DB_URL");
+    private static final String USER = System.getenv("DB_USER");
+    private static final String PASSWORD = System.getenv("DB_PASSWORD");
 
-    public StudentService() {
-        Path dataDirectory = resolveDataDirectory();
-        filePath = dataDirectory.resolve("students.txt").toString();
-        lastIdPath = dataDirectory.resolve("last_id.txt").toString();
-
-        createFileIfMissing(filePath);
-        createFileIfMissing(lastIdPath);
-    }
-
-    private static Path resolveDataDirectory() {
-        Path current = Paths.get(System.getProperty("user.dir")).toAbsolutePath();
-
-        while (current != null) {
-            if (Files.isDirectory(current.resolve("src"))) {
-                return current.resolve("Data");
-            }
-            current = current.getParent();
-        }
-
-        return Paths.get(System.getProperty("user.home"), "FCIStudentCare", "Data");
-    }
-
-    private void createFileIfMissing(String path) {
-        try {
-            File file = new File(path);
-            if (file.getParentFile() != null) {
-                file.getParentFile().mkdirs();
-            }
-            file.createNewFile();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+    private Connection getConnection() throws SQLException {
+        return DriverManager.getConnection(URL, USER, PASSWORD);
     }
 
     public synchronized List<Student> loadStudents() {
         List<Student> students = new ArrayList<>();
+        String sql = "SELECT id, name, age, gpa FROM students ORDER BY id";
 
-        try (BufferedReader reader = new BufferedReader(new FileReader(filePath))) {
-            String line;
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
 
-            while ((line = reader.readLine()) != null) {
-                if (line.trim().isEmpty()) {
-                    continue;
-                }
-
-                try {
-                    String[] parts = line.split(",", -1);
-                    int id = Integer.parseInt(parts[0].trim());
-                    String name = parts[1].trim();
-                    int age = Integer.parseInt(parts[2].trim());
-                    double gpa = Double.parseDouble(parts[3].trim());
-
-                    students.add(new Student(id, name, age, gpa));
-                } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
-                    System.out.println("Skipping invalid line: " + line);
-                }
+            while (rs.next()) {
+                students.add(new Student(
+                        rs.getInt("id"),
+                        rs.getString("name"),
+                        rs.getInt("age"),
+                        rs.getDouble("gpa")));
             }
-        } catch (IOException e) {
+        } catch (SQLException e) {
             e.printStackTrace();
         }
-
         return students;
     }
 
-    public synchronized int getNextId() {
-        int max = 0;
-
-        for (Student student : loadStudents()) {
-            max = Math.max(max, student.getId());
-        }
-
-        try (BufferedReader reader = new BufferedReader(new FileReader(lastIdPath))) {
-            String line = reader.readLine();
-            if (line != null && !line.trim().isEmpty()) {
-                max = Math.max(max, Integer.parseInt(line.trim()));
-            }
-        } catch (IOException | NumberFormatException e) {
-            createFileIfMissing(lastIdPath);
-        }
-
-        return max + 1;
-    }
-
-    public synchronized void saveLastId(int id) {
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(lastIdPath))) {
-            writer.write(String.valueOf(id));
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-    }
-
-    public synchronized void addStudent(Student student) {
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(filePath, true))) {
-            writer.write(toLine(student));
-            writer.newLine();
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-    }
-
     public synchronized Student addNewStudent(String name, int age, double gpa) {
-        Student student = new Student(getNextId(), name, age, gpa);
-        addStudent(student);
-        saveLastId(student.getId());
-        return student;
+        String sql = "INSERT INTO students (name, age, gpa) VALUES (?, ?, ?)";
+
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+
+            ps.setString(1, name);
+            ps.setInt(2, age);
+            ps.setDouble(3, gpa);
+            ps.executeUpdate();
+
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (keys.next()) {
+                    return new Student(keys.getInt(1), name, age, gpa);
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return null;
     }
 
-    public synchronized void updateStudent(Student updatedStudent) {
-        List<Student> students = loadStudents();
+    public synchronized void updateStudent(Student s) {
+        String sql = "UPDATE students SET name = ?, age = ?, gpa = ? WHERE id = ?";
 
-        for (int i = 0; i < students.size(); i++) {
-            if (students.get(i).getId() == updatedStudent.getId()) {
-                students.set(i, updatedStudent);
-                break;
-            }
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(1, s.getName());
+            ps.setInt(2, s.getAge());
+            ps.setDouble(3, s.getGpa());
+            ps.setInt(4, s.getId());
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            e.printStackTrace();
         }
-
-        saveStudents(students);
     }
 
     public synchronized void deleteStudent(int id) {
-        List<Student> students = loadStudents();
-        students.removeIf(student -> student.getId() == id);
-        saveStudents(students);
-    }
+        String sql = "DELETE FROM students WHERE id = ?";
 
-    private void saveStudents(List<Student> students) {
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(filePath))) {
-            for (Student student : students) {
-                writer.write(toLine(student));
-                writer.newLine();
-            }
-        } catch (IOException e) {
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setInt(1, id);
+            ps.executeUpdate();
+        } catch (SQLException e) {
             e.printStackTrace();
         }
-    }
-
-    private String toLine(Student student) {
-        return student.getId()
-                + ","
-                + student.getName()
-                + ","
-                + student.getAge()
-                + ","
-                + student.getGpa();
     }
 }
