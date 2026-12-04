@@ -62,9 +62,9 @@ public class StudentContext {
         view.updateStatistics(allStudents.size(), excellent, atRisk);
     }
 
-    public int nextId() {
-        return service.getNextId();
-    }
+//    public int nextId() {
+//        return service.getNextId();
+//    }
 
     public void clearSearch() {
         view.getSearchField().clear();
